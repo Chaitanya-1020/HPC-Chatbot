@@ -21,7 +21,8 @@ vectordb = Chroma(
 retriever = vectordb.as_retriever(
     search_type="mmr",
     search_kwargs={
-        "k":4,
-        "fetch_k":20
+        "k": 8,
+        "fetch_k": 40,
+        "lambda_mult": 0.65
     }
 )

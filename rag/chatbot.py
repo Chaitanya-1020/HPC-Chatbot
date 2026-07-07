@@ -1,70 +1,122 @@
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
-
 load_dotenv()
 
+import time
+
+from langchain_openai import ChatOpenAI
 from langchain_ollama import ChatOllama
 
-from langchain_core.prompts import ChatPromptTemplate
+from rag.prompt import PROMPT
 
-from rag.retriever import retriever
+from preprocessing.services.query_router import QueryRouter, QueryType
+from preprocessing.services.structured_search import StructuredSearch
 
-llm = ChatOllama(
-    model="qwen2.5:3b",
-    temperature=0
-)
+from preprocessing.services.context_builder import ContextBuilder
+from preprocessing.services.hybrid_retriever import HybridRetriever
+# ---------------------------------------------------------
+# Choose LLM
+# ---------------------------------------------------------
 
-prompt = ChatPromptTemplate.from_template(
-"""
-You are an HPC expert working for C-DAC Pune.
+# ==========================================================
+# CONFIG
+# ==========================================================
 
-Answer ONLY using the retrieved context.
+USE_OPENAI = False
 
-If the answer is not present in the context,
-say
+if USE_OPENAI:
 
-"I don't have enough information."
+    llm = ChatOpenAI(
 
-Context
+        model="gpt-4.1",
 
-{context}
-
-Question
-
-{question}
-
-Answer
-"""
-)
-
-
-def ask(question):
-
-    docs = retriever.invoke(question)
-
-    print("\n========== RETRIEVED DOCUMENTS ==========\n")
-
-    for i, doc in enumerate(docs):
-
-        print(f"Document {i+1}")
-
-        print(doc.metadata)
-
-        print()
-
-        print(doc.page_content[:600])
-
-    print("\n" + "=" * 80)
-
-    context = "\n\n".join(
-
-        doc.page_content
-
-        for doc in docs
+        temperature=0
 
     )
 
-    chain = prompt | llm
+else:
+
+    llm = ChatOllama(
+
+        model="qwen2.5:3b",
+
+        temperature=0
+
+    )
+
+router = QueryRouter()
+
+structured = StructuredSearch()
+
+hybrid = HybridRetriever()
+
+chain = PROMPT | llm
+
+
+# ---------------------------------------------------------
+# Hybrid Chat
+# ---------------------------------------------------------
+
+def ask(question: str):
+
+    overall_start = time.perf_counter()
+
+    query_type = router.classify(question)
+
+    retrieved_docs = []
+
+    sources = []
+
+    context = ""
+
+    # ======================================================
+    # STRUCTURED SEARCH
+    # ======================================================
+    if query_type == QueryType.STRUCTURED:
+
+        if "fastest" in question.lower():
+
+            result = structured.fastest_supercomputer()
+
+            context = result
+
+        sources = ["TOP500 Statistics"]
+
+        retrieved_docs = [
+            {
+                "content": result,
+                "metadata": {
+                    "source": "TOP500 Statistics"
+                }
+            }
+        ]
+
+    # ======================================================
+    # SEMANTIC SEARCH
+    # ======================================================
+
+    else:
+
+        docs = hybrid.retrieve(question)
+
+        context, sources, docs = ContextBuilder.build(docs)
+
+        retrieved_docs = []
+
+        for doc in docs:
+
+            retrieved_docs.append({
+
+                "content": doc.page_content,
+
+                "metadata": doc.metadata
+
+            })
+
+    # ======================================================
+    # LLM
+    # ======================================================
+
+    llm_start = time.perf_counter()
 
     response = chain.invoke({
 
@@ -74,4 +126,46 @@ def ask(question):
 
     })
 
-    return response.content
+    llm_time = round(
+
+        time.perf_counter() - llm_start,
+
+        3
+
+    )
+
+    total_time = round(
+
+        time.perf_counter() - overall_start,
+
+        3
+
+    )
+
+    # ======================================================
+    # RETURN
+    # ======================================================
+
+    return {
+
+        "answer": response.content,
+
+        "query_type": query_type.value,
+
+        "sources": sources,
+
+        "retrieved_docs": retrieved_docs,
+
+        "metrics": {
+
+            "retrieval_time": total_time - llm_time,
+
+            "llm_time": llm_time,
+
+            "total_time": total_time,
+
+            "documents": len(retrieved_docs)
+
+        }
+
+    }

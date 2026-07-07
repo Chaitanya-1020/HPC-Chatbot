@@ -1,1 +1,26 @@
-pip freeze > requirements.txt
+streamlit
+langchain
+langchain-openai
+langchain-community
+langchain-ollama
+langchain-huggingface
+
+chromadb
+
+sentence-transformers
+
+transformers
+
+torch
+
+pandas
+
+numpy
+
+python-dotenv
+
+openpyxl
+
+pypdf
+
+tiktoken

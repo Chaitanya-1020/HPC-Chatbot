@@ -1,10 +1,15 @@
 venv/
-.env
 __pycache__/
 *.pyc
 
-data/vector_db/
+.env
 
-.vscode/
+vectorstore/
+
+.streamlit/
+
 .ipynb_checkpoints/
-.cache/
+
+.DS_Store
+
+Thumbs.db

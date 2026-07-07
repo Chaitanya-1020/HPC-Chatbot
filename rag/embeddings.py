@@ -17,7 +17,7 @@ import os
 
 from langchain_openai import OpenAIEmbeddings
 
-print("1")
+
 
 loaded = load_dotenv()
 
@@ -26,11 +26,9 @@ print("API Key Exists:", bool(os.getenv("OPENAI_API_KEY")))
 
 
 
-print("2")
-
 from config import EMBEDDING_MODEL
 
-print("3")
+
 
 from langchain_huggingface import HuggingFaceEmbeddings
 
@@ -38,4 +36,3 @@ embeddings = HuggingFaceEmbeddings(
     model_name="BAAI/bge-small-en-v1.5"
 )
 
-print("4")
